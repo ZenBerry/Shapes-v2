@@ -26,12 +26,14 @@
 
       .line {
         display: flex;
-        gap: 80px;
-        /* N pixels spacing */
+        gap: 10px;
+        /* Reduced gap */
         align-items: center;
         justify-content: center;
         height: 150px;
-        /* Fixed height to accommodate scaling */
+        width: 100%;
+        padding: 0 20px;
+        box-sizing: border-box;
       }
 
       .label {
@@ -47,13 +49,16 @@
       /* Let's wrap lines in a container for better labeling if needed, but simplicity is key. */
 
       .shape-container {
-        width: 100px;
-        height: 100px;
+        /* Flexible width: Grow/Shrink, base 100px */
+        flex: 0 1 100px;
+        aspect-ratio: 1/1;
+        /* Keep square */
+        min-width: 0;
+        /* Allow shrinking below content size */
         display: flex;
         align-items: center;
         justify-content: center;
         transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-        /* We will apply rotation and scale to this container or inner element */
       }
 
       .shape-inner {
@@ -150,7 +155,40 @@
       <div class="line" id="line-b">
       </div>
       <div class="label" style="bottom: -20px; left: 0; width: 100%; text-align: center;">Yours</div>
-    </div><button class="reset-btn" onclick="initGame()">New Game</button>
+    </div>
+
+    <div style="position: fixed; bottom: 20px; display: flex; gap: 10px;">
+      <button class="reset-btn" style="position: static;" onclick="initGame()">New Game</button>
+      <button class="reset-btn" style="position: static;"
+        onclick="document.getElementById('constructor-modal').style.display='flex'">Constructor</button>
+    </div>
+
+    <!-- Constructor Modal -->
+    <div id="constructor-modal"
+      style="display: none; position: fixed; top:0; left:0; width:100vw; height:100vh; background: rgba(255,255,255,0.9); z-index: 100; align-items: center; justify-content: center; flex-direction: column; gap: 20px;">
+      <h2>Constructor Mode</h2>
+      <div style="display: flex; flex-direction: column; gap: 10px; width: 250px;">
+        <label>
+          Complexity (Moves):
+          <select id="inp-complexity" style="padding: 5px; width: 100%;">
+            <option value="10">10 (Easy)</option>
+            <option value="20" selected>20 (Normal)</option>
+            <option value="50">50 (Hard)</option>
+            <option value="100">100 (Expert)</option>
+          </select>
+        </label>
+        <label>
+          Pieces (Line Length):
+          <input type="number" id="inp-pieces" value="5" min="3" max="50" style="padding: 5px; width: 100%;">
+        </label>
+      </div>
+      <div style="display: flex; gap: 10px;">
+        <button class="reset-btn" style="position: static; background: #333; color: #fff;"
+          onclick="startCustomGame()">Start Custom</button>
+        <button class="reset-btn" style="position: static;"
+          onclick="document.getElementById('constructor-modal').style.display='none'">Cancel</button>
+      </div>
+    </div>
     <template id="tmpl-shape-0"><svg viewBox="0 0 67 65" fill="none" xmlns="http://www.w3.org/2000/svg">
         <path
           d="M31.5773 1.07874C32.3237 -0.359574 34.3812 -0.359579 35.1277 1.07874L66.4775 61.4869C67.1684 62.8182 66.2022 64.4081 64.7023 64.4081H2.00268C0.502733 64.4081 -0.463426 62.8182 0.227497 61.4869L31.5773 1.07874Z"
@@ -176,11 +214,15 @@
 
       const SIZE_SEQUENCE = [ 1.5, 1.0, 0.6, 1.0 ];
 
-      const NUM_SHAPES = 3;
-
       // --- State ---
+      let numShapes = 3;
       let goalState = [];
       let currentState = [];
+
+      // We store the template type (0,1,2) for each slot.
+      // Normal mode: [0, 1, 2] fixed.
+      // Custom mode: Randomly filled.
+      let shapeTypes = [];
 
       let targetMoves = 0;
       let playerMoves = 0;
@@ -207,7 +249,9 @@
         const container = document.createElement( 'div' );
         container.className = 'shape-container';
 
-        const tmpl = document.getElementById( `tmpl-shape-${ shapeIndex }` );
+        // Use the shape type for this slot from our state
+        const typeIndex = shapeTypes[ shapeIndex ];
+        const tmpl = document.getElementById( `tmpl-shape-${ typeIndex }` );
         const clone = tmpl.content.cloneNode( true );
 
         container.appendChild( clone );
@@ -228,9 +272,9 @@
       // --- Game Logic ---
       function applyMove( state, index ) {
         state[ index ].rotation++;
-        const r1 = ( index + 1 ) % NUM_SHAPES;
+        const r1 = ( index + 1 ) % numShapes;
         state[ r1 ].colorIndex++;
-        const r2 = ( index + 2 ) % NUM_SHAPES;
+        const r2 = ( index + 2 ) % numShapes;
         state[ r2 ].sizeIndex++;
       }
 
@@ -245,14 +289,16 @@
 
       function checkWin() {
         let won = true;
-        for ( let i = 0; i < NUM_SHAPES; i++ ) {
+        for ( let i = 0; i < numShapes; i++ ) {
           const g = goalState[ i ];
           const c = currentState[ i ];
 
           // Visual Symmetry Logic
+          // We need to check the actual shape type for this slot!
+          const type = shapeTypes[ i ];
           let symmetryMod = 8;
-          if ( i === 1 ) symmetryMod = 4; // Hexagon
-          if ( i === 2 ) symmetryMod = 2; // Square/Rect
+          if ( type === 1 ) symmetryMod = 4; // Hexagon
+          if ( type === 2 ) symmetryMod = 2; // Square/Rect
 
 
           const rotMatch = ( g.rotation % symmetryMod ) === ( c.rotation % symmetryMod );
@@ -284,7 +330,7 @@
       }
 
       function generateRandomState() {
-        return Array.from( { length: NUM_SHAPES }, () => ( {
+        return Array.from( { length: numShapes }, () => ( {
           rotation: Math.floor( Math.random() * 8 ),
           colorIndex: Math.floor( Math.random() * COLORS.length ),
           sizeIndex: Math.floor( Math.random() * SIZE_SEQUENCE.length )
@@ -295,7 +341,7 @@
         return state.map( s => ( { ...s } ) );
       }
 
-      function initGame() {
+      function initGame( customConfig ) {
         const lineA = document.getElementById( 'line-a' );
         const lineB = document.getElementById( 'line-b' );
 
@@ -305,16 +351,30 @@
 
         playerMoves = 0;
 
+        // --- Config Setup ---
+        if ( customConfig ) {
+          // Custom Mode
+          numShapes = customConfig.numPieces || 3;
+          targetMoves = customConfig.complexity || 20;
+
+          // Generate random shape types for the custom line
+          shapeTypes = Array.from( { length: numShapes }, () => Math.floor( Math.random() * 3 ) );
+        } else {
+          // Normal Mode
+          numShapes = 3;
+          targetMoves = 20 + Math.floor( Math.random() * 31 ); // 20-50
+          shapeTypes = [ 0, 1, 2 ]; // Fixed order: Triangle, Hex, Square
+        }
+
         // 1. Generate Process State (Start)
         currentState = generateRandomState();
 
         // 2. Generate Goal State FROM Process State
         // Apply N random moves to a copy of Process State
         goalState = copyState( currentState );
-        targetMoves = 20 + Math.floor( Math.random() * 31 ); // 20-50 moves complexity
 
         for ( let i = 0; i < targetMoves; i++ ) {
-          const randMove = Math.floor( Math.random() * NUM_SHAPES );
+          const randMove = Math.floor( Math.random() * numShapes );
           applyMove( goalState, randMove );
         }
 
@@ -332,6 +392,23 @@
         } );
 
         updateCounters();
+      }
+
+      function startCustomGame() {
+        const moves = parseInt( document.getElementById( 'inp-complexity' ).value, 10 );
+        const pieces = parseInt( document.getElementById( 'inp-pieces' ).value, 10 );
+
+        if ( isNaN( moves ) || isNaN( pieces ) ) {
+          alert( "Please enter valid numbers" );
+          return;
+        }
+
+        initGame( {
+          numPieces: pieces,
+          complexity: moves
+        } );
+
+        document.getElementById( 'constructor-modal' ).style.display = 'none';
       }
 
       // Initialize on load
