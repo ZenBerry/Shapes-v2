@@ -161,6 +161,7 @@
       <button class="reset-btn" style="position: static;" onclick="initGame()">New Game</button>
       <button class="reset-btn" style="position: static;"
         onclick="document.getElementById('constructor-modal').style.display='flex'">Constructor</button>
+      <button class="reset-btn" style="position: static;" onclick="solveGame()">Solution</button>
     </div>
 
     <!-- Constructor Modal -->
@@ -219,14 +220,17 @@
       const SIZE_SEQUENCE = [ 1.5, 1.0, 0.6, 1.0 ];
 
       // --- State ---
-      let numShapes = 3;
-      let affectedCount = 3; // Default 3
-      let goalState = [];
       let currentState = [];
+      let startState = []; // Copy of initial state for reset/solution
+      let solutionMoves = []; // Sequence of moves to solve the puzzle
 
       // We store the template type (0,1,2) for each slot.
       // Normal mode: [0, 1, 2] fixed.
       // Custom mode: Randomly filled.
+      let numShapes = 3;
+      let affectedCount = 3; // Default 3
+      let goalState = [];
+
       let shapeTypes = [];
 
       let targetMoves = 0;
@@ -362,6 +366,7 @@
         document.body.style.backgroundColor = '#ffffff';
 
         playerMoves = 0;
+        solutionMoves = [];
 
         // --- Config Setup ---
         if ( customConfig ) {
@@ -382,6 +387,7 @@
 
         // 1. Generate Process State (Start)
         currentState = generateRandomState();
+        startState = copyState( currentState ); // Save start state
 
         // 2. Generate Goal State FROM Process State
         // Apply N random moves to a copy of Process State
@@ -389,6 +395,7 @@
 
         for ( let i = 0; i < targetMoves; i++ ) {
           const randMove = Math.floor( Math.random() * numShapes );
+          solutionMoves.push( randMove ); // Record the move
           applyMove( goalState, randMove );
         }
 
@@ -406,6 +413,46 @@
         } );
 
         updateCounters();
+      }
+
+      function solveGame() {
+        // 1. Reset to start state
+        currentState = copyState( startState );
+        playerMoves = 0;
+        document.body.style.backgroundColor = '#ffffff';
+        updateDisplay();
+        updateCounters();
+
+        // 2. Disable interactions (optional, but good practice)
+        // For simplicity, we won't strictly remove listeners but we could blocking flag.
+
+        // 3. Replay moves
+        let step = 0;
+        const interval = setInterval( () => {
+          if ( step >= solutionMoves.length ) {
+            clearInterval( interval );
+            return;
+          }
+
+          const moveIndex = solutionMoves[ step ];
+
+          // Simulate interaction
+          // Use handleInteraction but maybe suppress 'your moves' count if we wanted?
+          // User asked to simulate clicks.
+          handleInteraction( moveIndex );
+
+          // Show visual feedback (optional) -> Clicking does trigger hover/active states if we simulated real events, 
+          // but handleInteraction just updates state.
+          // We can flash the element.
+          const lineB = document.getElementById( 'line-b' );
+          if ( lineB && lineB.children[ moveIndex ] ) {
+            const el = lineB.children[ moveIndex ].querySelector( '.shape-container' );
+            el.style.transform += ' scale(0.9)'; // momentary shrink? 
+            setTimeout( () => renderShape( lineB.children[ moveIndex ], currentState[ moveIndex ] ), 100 );
+          }
+
+          step++;
+        }, 500 ); // 500ms delay between steps
       }
 
       function startCustomGame() {
