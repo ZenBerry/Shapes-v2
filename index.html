@@ -181,6 +181,10 @@
           Pieces (Line Length):
           <input type="number" id="inp-pieces" value="5" min="3" max="50" style="padding: 5px; width: 100%;">
         </label>
+        <label>
+          Affected Pieces (Chain Reaction):
+          <input type="number" id="inp-affected" value="3" min="1" max="10" style="padding: 5px; width: 100%;">
+        </label>
       </div>
       <div style="display: flex; gap: 10px;">
         <button class="reset-btn" style="position: static; background: #333; color: #fff;"
@@ -216,6 +220,7 @@
 
       // --- State ---
       let numShapes = 3;
+      let affectedCount = 3; // Default 3
       let goalState = [];
       let currentState = [];
 
@@ -271,11 +276,18 @@
 
       // --- Game Logic ---
       function applyMove( state, index ) {
-        state[ index ].rotation++;
-        const r1 = ( index + 1 ) % numShapes;
-        state[ r1 ].colorIndex++;
-        const r2 = ( index + 2 ) % numShapes;
-        state[ r2 ].sizeIndex++;
+        for ( let i = 0; i < affectedCount; i++ ) {
+          const targetIndex = ( index + i ) % numShapes;
+          const actionType = i % 3;
+
+          if ( actionType === 0 ) {
+            state[ targetIndex ].rotation++;
+          } else if ( actionType === 1 ) {
+            state[ targetIndex ].colorIndex++;
+          } else {
+            state[ targetIndex ].sizeIndex++;
+          }
+        }
       }
 
       function handleInteraction( clickedIndex ) {
@@ -356,12 +368,14 @@
           // Custom Mode
           numShapes = customConfig.numPieces || 3;
           targetMoves = customConfig.complexity || 20;
+          affectedCount = customConfig.affected || 3;
 
           // Generate random shape types for the custom line
           shapeTypes = Array.from( { length: numShapes }, () => Math.floor( Math.random() * 3 ) );
         } else {
           // Normal Mode
           numShapes = 3;
+          affectedCount = 3;
           targetMoves = 20 + Math.floor( Math.random() * 31 ); // 20-50
           shapeTypes = [ 0, 1, 2 ]; // Fixed order: Triangle, Hex, Square
         }
@@ -397,15 +411,17 @@
       function startCustomGame() {
         const moves = parseInt( document.getElementById( 'inp-complexity' ).value, 10 );
         const pieces = parseInt( document.getElementById( 'inp-pieces' ).value, 10 );
+        const affected = parseInt( document.getElementById( 'inp-affected' ).value, 10 );
 
-        if ( isNaN( moves ) || isNaN( pieces ) ) {
+        if ( isNaN( moves ) || isNaN( pieces ) || isNaN( affected ) ) {
           alert( "Please enter valid numbers" );
           return;
         }
 
         initGame( {
           numPieces: pieces,
-          complexity: moves
+          complexity: moves,
+          affected: affected
         } );
 
         document.getElementById( 'constructor-modal' ).style.display = 'none';
