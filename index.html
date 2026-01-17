@@ -223,6 +223,7 @@
       let currentState = [];
       let startState = []; // Copy of initial state for reset/solution
       let solutionMoves = []; // Sequence of moves to solve the puzzle
+      let gameWon = false;
 
       // We store the template type (0,1,2) for each slot.
       // Normal mode: [0, 1, 2] fixed.
@@ -295,6 +296,8 @@
       }
 
       function handleInteraction( clickedIndex ) {
+        if ( gameWon ) return; // Disable interaction if won
+
         applyMove( currentState, clickedIndex );
         playerMoves++;
 
@@ -304,6 +307,8 @@
       }
 
       function checkWin() {
+        if ( gameWon ) return;
+
         let won = true;
         for ( let i = 0; i < numShapes; i++ ) {
           const g = goalState[ i ];
@@ -332,6 +337,7 @@
         }
 
         if ( won ) {
+          gameWon = true; // Set win state
           document.body.style.backgroundColor = '#f0fff4';
         } else {
           document.body.style.backgroundColor = '#ffffff';
@@ -367,6 +373,7 @@
 
         playerMoves = 0;
         solutionMoves = [];
+        gameWon = false; // Reset win state
 
         // --- Config Setup ---
         if ( customConfig ) {
@@ -419,6 +426,7 @@
         // 1. Reset to start state
         currentState = copyState( startState );
         playerMoves = 0;
+        gameWon = false; // Reset win state for replay (though it finishes in a win)
         document.body.style.backgroundColor = '#ffffff';
         updateDisplay();
         updateCounters();
@@ -462,6 +470,11 @@
 
         if ( isNaN( moves ) || isNaN( pieces ) || isNaN( affected ) ) {
           alert( "Please enter valid numbers" );
+          return;
+        }
+
+        if ( affected > pieces ) {
+          alert( "Affected pieces cannot be greater than the total number of pieces." );
           return;
         }
 
